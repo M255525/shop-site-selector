@@ -14,7 +14,7 @@ function today(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.g
 var standalone = window.matchMedia && matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 var SC = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)', 'var(--s6)', 'var(--s7)'];
 var Q = ['var(--q0)', 'var(--q1)', 'var(--q2)', 'var(--q3)', 'var(--q4)'];
-var MAXSITES = 5, VER = '20261120c';
+var MAXSITES = 5, VER = '20261129a';
 
 /* ---------- 狀態 ---------- */
 function defCtx(){ return {name:'', type:'food', targets:[], cities:[], budget:0, transit:false, parking:false, night:false, weights:null, rentOverride:{}}; }
@@ -98,7 +98,7 @@ function openCompare(){
   rs.forEach(function(r, i){ var pts = D.COMPS.map(function(x, a){ var an = -Math.PI / 2 + a * 2 * Math.PI / N, v = r.s[x.k] / 100 * RR; return (cx + Math.cos(an) * v).toFixed(1) + ',' + (cy + Math.sin(an) * v).toFixed(1); });
     g += '<polygon points="' + pts.join(' ') + '" style="fill:' + SC[i] + ';fill-opacity:.12;stroke:' + SC[i] + ';stroke-width:2"></polygon>' + pts.map(function(p, a){ var xy = p.split(','); return '<circle cx="' + xy[0] + '" cy="' + xy[1] + '" r="4" style="fill:' + SC[i] + ';stroke:var(--paper);stroke-width:2" data-tipv="' + esc(r.d.name + '・' + D.COMPS[a].n + '：' + Math.round(r.s[D.COMPS[a].k])) + '"></circle>'; }).join(''); });
   var rowsT = [['適合度', function(r){ return '<b>' + r.total + '</b>'; }], ['排名', function(r){ return r.rank ? '第 ' + r.rank + ' 名' : '—'; }], ['人口', function(r){ return fmtN(r.d.pop); }], ['人口密度', function(r){ return fmtN(r.d.dens); }], ['所得中位數（千元）', function(r){ return r.d.inc; }],
-    ['15–44 歲', function(r){ return ((D.share(r.d, 1) + D.share(r.d, 2)) * 100).toFixed(1) + '%'; }], ['65 歲以上', function(r){ return (D.share(r.d, 4) * 100).toFixed(1) + '%'; }], ['軌道車站', function(r){ return r.d.metro.length + r.d.rail.length + r.d.hsr.length; }], ['租金級距（自估）', function(r){ return D.RENT_TIERS[r.tier].n; }]]
+    ['15–44 歲', function(r){ return ((D.share(r.d, 1) + D.share(r.d, 2)) * 100).toFixed(1) + '%'; }], ['65 歲以上', function(r){ return (D.share(r.d, 4) * 100).toFixed(1) + '%'; }], ['軌道車站', function(r){ return r.d.metro.length + r.d.rail.length + r.d.hsr.length; }], ['店面月租', function(r){ return D.rentText(r); }], ['一樓每坪月租（實價）', function(r){ return r.mk ? fmtN(r.mk.ping) + ' 元' : '—'; }]]
     .concat(D.COMPS.map(function(x){ return [x.n, function(r){ return Math.round(r.s[x.k]); }]; }));
   openModal('<h2>📊 行政區比較</h2><div class="lgd">' + rs.map(function(r, i){ return '<span><i class="sw" style="background:' + SC[i] + '"></i>' + esc(r.d.city + r.d.name) + '</span>'; }).join('') + '</div>' +
     '<svg class="svgchart" viewBox="0 0 380 320" style="max-width:420px;margin:0 auto" role="img" aria-label="行政區七項評分雷達">' + g + '</svg>' +
@@ -213,7 +213,7 @@ function condHtml(){
 }
 function layerVals(key, rows){
   if(key === 'score'){ var m = {}; rows.forEach(function(r){ m[r.id] = r.total; }); return m; }
-  var o = {}; D.list.forEach(function(d){ o[d.id] = key === 'rent' ? (S.ctx.rentOverride[d.id] || d.rent) : D.LAYERS[key].v(d); }); return o;
+  var o = {}; D.list.forEach(function(d){ o[d.id] = key === 'rent' ? D.rentTier(d, S.ctx) : D.LAYERS[key].v(d); }); return o;
 }
 function layerBreaks(key, vals){
   if(key === 'rent') return [2, 3, 4, 5];
@@ -240,7 +240,7 @@ function mapHtml(rows){
   var sel = S.sel && MAP.towns[S.sel] ? zPin('', MAP.towns[S.sel].c[0], MAP.towns[S.sel].c[1], 1 / MAP.w, '<text class="lbl" y="-14" font-size="15" stroke-width="4">' + esc(S.sel.slice(3)) + '</text>', 'zl') : '';
   var lg;
   var lb = function(i, inner){ return '<button class="lg lgb' + (bf === i ? ' on' : '') + (bf >= 0 && bf !== i ? ' off' : '') + '" data-bin="' + i + '" data-binmap="map' + key + '" title="只看這一級">' + inner + '</button>'; };
-  if(key === 'rent') lg = [1, 2, 3, 4].map(function(t){ return lb(t - 1, '<i class="sw" style="background:' + Q[[0, 0, 1, 3, 4][t]] + '"></i>' + D.RENT_TIERS[t].n + '（粗估 ' + D.RENT_TIERS[t].lo + '～' + D.RENT_TIERS[t].hi + ' 萬）'); }).join('');
+  if(key === 'rent') lg = [1, 2, 3, 4].map(function(t){ return lb(t - 1, '<i class="sw" style="background:' + Q[[0, 0, 1, 3, 4][t]] + '"></i>' + D.RENT_TIERS[t].n + '（' + ['', '中位數 3 萬以下', '3～5 萬', '5～8 萬', '8 萬以上'][t] + '）'); }).join('') + '<span class="small muted" style="flex-basis:100%">一樓店面月租：實價登錄 ' + D.RENT.meta.seasons.join('～') + ' 中位數；筆數不足的區用自估級距</span>';
   else{
     var arr = Object.keys(vals).map(function(k){ return vals[k]; }), mn = Math.min.apply(null, arr), mx = Math.max.apply(null, arr), edges = [mn].concat(br, [mx]);
     lg = Q.map(function(q, i){ return lb(i, '<i class="sw" style="background:' + q + '"></i>' + fmtLayer(key, edges[i]) + (i < 4 ? '～' : '～' + fmtLayer(key, edges[i + 1]))); }).join('');
@@ -250,7 +250,7 @@ function mapHtml(rows){
     '<div class="mapwrap" data-zoom="map"><svg id="map" viewBox="0 0 ' + MAP.w + ' ' + MAP.h + '" data-zkey="' + esc('area|' + S.ctx.cities.join(',')) + '" role="img" aria-label="四縣市行政區' + D.LAYERS[key].n + '地圖">' + paths + pins + sel + '</svg>' +
     '<div class="compass" aria-hidden="true"><b>↑</b>N</div></div>' +
     '<div class="legend"><b>' + D.LAYERS[key].n + '</b>' + lg + (bf >= 0 ? '<button class="lg lgb" data-bin="-1" data-binmap="map' + key + '">✕ 全部顯示</button>' : '<span class="lg muted">點色塊只看那一級</span>') + '<span class="lg"><i class="sw" style="background:var(--qna)"></i>不在範圍內</span></div>' +
-    (key === 'rent' ? '<p class="src">租金級距是本工具自行整理的相對高低，不是官方統計；可到 ⚙ 常用設定逐區修改。</p>' : key === 'score' ? '<p class="src">顏色依 5 等分位數分級（每一級約同樣多個區）。</p>' : '<p class="src">' + srcOf(key) + '</p>') + '</div>';
+    (key === 'rent' ? '<p class="src">有實價行情的區依內政部實價登錄租賃資料（' + D.RENT.meta.seasons.join('～') + '）一樓店面月租中位數分級；筆數不足的區是本工具自估。可到 ⚙ 常用設定逐區修改。</p>' : key === 'score' ? '<p class="src">顏色依 5 等分位數分級（每一級約同樣多個區）。</p>' : '<p class="src">' + srcOf(key) + '</p>') + '</div>';
 }
 function srcOf(key){
   var m = D.DIST.meta;
@@ -351,7 +351,7 @@ function detailHtml(rows){
       '<div class="kpi"><b>' + d.inc + '</b><span>所得中位數 千元</span></div>' +
       '<div class="kpi"><b>' + fmtN(d.hh) + '</b><span>戶數</span></div>' +
       '<div class="kpi"><b>' + (d.metro.length + d.rail.length + d.hsr.length) + '</b><span>軌道車站</span></div>' +
-      '<div class="kpi est"><b>' + D.RENT_TIERS[r.tier].n + '</b><span>租金級距（自估）</span></div></div>' +
+      (r.mk ? '<div class="kpi"><b>' + r.mk.med + ' 萬</b><span>一樓店面月租中位數・每坪約 ' + fmtN(r.mk.ping) + ' 元（實價登錄 ' + r.mk.n + ' 筆' + (r.mk.pool ? '，新竹市全市合併' : '') + '）</span></div></div>' : '<div class="kpi est"><b>' + D.RENT_TIERS[r.tier].n + '</b><span>租金級距（' + (r.rsrc === 'own' ? '你自己設定' : '自估，實價登錄筆數不足') + '）</span></div></div>') +
     '<div class="small" style="font-weight:700">評分項目（0～100）</div><div class="cbars">' + D.COMPS.map(function(x, i){
       var v = Math.round(r.s[x.k]); return '<div class="cbar" title="' + x.s + '"><span>' + x.n + '</span><div class="tr"><i style="width:' + v + '%;background:' + SC[i] + '"></i></div><span class="v">' + v + '</span></div>'; }).join('') + '</div>' +
     '<ul class="why">' + ex.good.map(function(t){ return '<li class="g">' + esc(t) + '</li>'; }).join('') + ex.warn.map(function(t){ return '<li class="w">' + esc(t) + '</li>'; }).join('') + '</ul>' +
@@ -364,7 +364,7 @@ function detailHtml(rows){
     '<div class="stack"><button class="btn" data-act="goVill" data-d="' + d.id + '">🏘 看這區的街區</button><button class="btn alt" data-act="cmpToggle" data-d="' + d.id + '">' + (S.cmp.indexOf(d.id) >= 0 ? '✓ 已加入比較' : '⊕ 加入比較') + '</button><button class="btn alt" data-act="aiDist" data-d="' + d.id + '">🤖 AI 解讀</button><button class="btn alt" data-act="addSiteHere" data-d="' + d.id + '">📍 新增候選店面</button></div></div>';
 }
 function tableHtml(rows){
-  var cols = [['rank', '名次'], ['name', '行政區'], ['total', '適合度'], ['pop', '人口'], ['dens', '密度'], ['inc', '所得中位數'], ['kids', '0–14%'], ['young', '15–44%'], ['old', '65+%'], ['st', '車站'], ['rent', '租金級距']];
+  var cols = [['rank', '名次'], ['name', '行政區'], ['total', '適合度'], ['pop', '人口'], ['dens', '密度'], ['inc', '所得中位數'], ['kids', '0–14%'], ['young', '15–44%'], ['old', '65+%'], ['st', '車站'], ['rent', '店面月租']];
   var get = function(r, k){ var d = r.d; return k === 'rank' ? r.rank : k === 'name' ? r.id : k === 'total' ? r.total : k === 'rent' ? r.tier : k === 'st' ? d.metro.length + d.rail.length + d.hsr.length : k === 'kids' ? D.share(d, 0) : k === 'young' ? D.share(d, 1) + D.share(d, 2) : k === 'old' ? D.share(d, 4) : d[k]; };
   var list = rows.slice().sort(function(a, b){ var x = get(a, V.sortK), y = get(b, V.sortK); return (x < y ? -1 : x > y ? 1 : 0) * V.sortDir; });
   return '<details class="card" id="tblD"' + (lsGet('tblOpen') ? ' open' : '') + '><summary class="ctitle" style="cursor:pointer;margin:0"><span class="dwg">A-04</span>全部行政區數據表<span class="sub">點欄位名稱排序・點一列選取</span></summary><div class="tblw" style="margin-top:10px;max-height:460px"><table class="t"><thead><tr>' +
@@ -727,6 +727,7 @@ function compareHtml(){
     ['所在里', function(s){ var v = villOf(s.village, s.district); return v ? esc(v.n) : '—'; }], ['最小統計區', function(s){ return s.stat ? esc(s.stat) : '—'; }], ['街區適合度（同區比較）', function(s){ var r = villScore(s); return r ? r.total + '（第 ' + r.rank + ' 名）' : '—'; }],
     ['里中心離車站', function(s){ var v = villOf(s.village, s.district); return v ? esc(v.st[0]) + ' ' + vFmt('st', v.st[2]) : '—'; }],
     ['月租（萬）', function(s){ return s.rent !== undefined ? s.rent : '—'; }], ['每坪租金（元）', function(s){ return s.rent > 0 && s.ping > 0 ? fmtN(s.rent * 10000 / s.ping) : '—'; }],
+    ['比本區實價行情', function(s){ var v = D.rentVsMarket(s); return v ? (v.diff > 0 ? '+' : '') + v.diff + '%（中位數 ' + fmtN(v.mk.ping) + ' 元／坪' + (v.ground ? '' : '，一樓行情僅參考') + '）' : '—'; }],
     ['人流（人／時）', function(s){ return s.traffic !== undefined ? fmtN(s.traffic) : '—'; }], ['預估月營業額（萬）', function(s, sc){ return sc.revenue || '—'; }], ['租金占比', function(s, sc){ return sc.ratio === null ? '—' : sc.ratio + '%'; }]]
     .concat(D.SITE_COMPS.map(function(x){ return [x.n, function(s, sc){ return Math.round(sc.s[x.k]); }]; })).concat([['總分', function(s, sc){ return '<b>' + sc.total + '</b>'; }]]);
   var tbl = '<div class="tblw"><table class="t" style="min-width:' + (180 + ss.length * 110) + 'px"><thead><tr><th>項目</th>' + ss.map(function(s, i){ return '<th><i class="sw" style="background:' + siteColor(i) + '"></i> ' + esc(s.name) + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -821,8 +822,8 @@ function download(name, text, type){
 }
 function csvCell(v){ v = String(v === undefined || v === null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 function csvText(){
-  var rows = [['名次', '縣市', '行政區', '適合度'].concat(D.COMPS.map(function(c){ return c.n; }), ['人口', '戶數', '人口密度(概略)', '所得中位數(千元)', '0-14歲%', '15-24歲%', '25-44歲%', '45-64歲%', '65歲以上%', '捷運輕軌站', '台鐵站', '高鐵站', '租金級距(自估)', '區域性質(自行整理)'])];
-  R().forEach(function(r){ var d = r.d; rows.push([r.rank, d.city, d.name, r.total].concat(D.COMPS.map(function(c){ return Math.round(r.s[c.k]); }), [d.pop, d.hh, d.dens, d.inc], d.age.map(function(v){ return (v / d.pop * 100).toFixed(1); }), [d.metro.length, d.rail.length, d.hsr.length, D.RENT_TIERS[r.tier].n, d.tags.map(function(t){ return D.TAGS[t]; }).join('、')])); });
+  var rows = [['名次', '縣市', '行政區', '適合度'].concat(D.COMPS.map(function(c){ return c.n; }), ['人口', '戶數', '人口密度(概略)', '所得中位數(千元)', '0-14歲%', '15-24歲%', '25-44歲%', '45-64歲%', '65歲以上%', '捷運輕軌站', '台鐵站', '高鐵站', '店面月租', '一樓月租中位數(萬,實價)', '一樓月租P25(萬)', '一樓月租P75(萬)', '一樓每坪月租(元,實價)', '實價筆數', '區域性質(自行整理)'])];
+  R().forEach(function(r){ var d = r.d; rows.push([r.rank, d.city, d.name, r.total].concat(D.COMPS.map(function(c){ return Math.round(r.s[c.k]); }), [d.pop, d.hh, d.dens, d.inc], d.age.map(function(v){ return (v / d.pop * 100).toFixed(1); }), [d.metro.length, d.rail.length, d.hsr.length, D.rentText(r)].concat(r.mk ? [r.mk.med, r.mk.p25, r.mk.p75, r.mk.ping, r.mk.n] : ['', '', '', '', ''], [d.tags.map(function(t){ return D.TAGS[t]; }).join('、')]))); });
   var vdist = S.vdist || S.sel, vd = vdist && vData(vdist.slice(0, 3));
   if(vd){
     rows.push([]); rows.push(['街區名次', '行政區', '里', '街區適合度'].concat(D.VCOMPS.map(function(c){ return c.n; }), ['人口', '戶數', '人口密度', '所得中位數(千元)', '65歲以上%', '最近車站', '距離(m)', '500m內車站數'], D.POI_K.map(function(k){ return D.POI_N[k] + '(OSM)'; })));
@@ -872,10 +873,10 @@ function reportEl(){
     '#pdfReport .kp{page-break-inside:avoid}#pdfReport ul{margin:4px 0;padding-left:1.3em}</style>' +
     '<div id="pdfReport"><h1>開店選址評估報告' + (c.name ? '：' + esc(c.name) : '') + '</h1>' +
     '<p class="meta">產出日期 ' + today() + '・店型 ' + D.TYPES[c.type].n + '・客群 ' + (c.targets.length ? c.targets.map(function(t){ return D.TARGETS[t].n; }).join('、') : '未指定') + '・範圍 ' + (c.cities.length ? c.cities.join('、') : '台北市、新北市、桃園市、新竹市、新竹縣') + '・月租預算 ' + (c.budget ? c.budget + ' 萬元' : '未填') + '</p>' +
-    '<p class="warn">評分為規則式參考，不保證營業成績。村里店家數來自 OpenStreetMap 志工登錄、不完整。人口為內政部戶政司民國 ' + D.DIST.meta.popYm.slice(0, 3) + ' 年 ' + (+D.DIST.meta.popYm.slice(3)) + ' 月統計、所得為財政部 ' + D.DIST.meta.incYear + ' 年度資料；租金級距與區域性質為自行整理的粗估；車站依 OpenStreetMap 站點判斷。</p>' +
+    '<p class="warn">評分為規則式參考，不保證營業成績。村里店家數來自 OpenStreetMap 志工登錄、不完整。人口為內政部戶政司民國 ' + D.DIST.meta.popYm.slice(0, 3) + ' 年 ' + (+D.DIST.meta.popYm.slice(3)) + ' 月統計、所得為財政部 ' + D.DIST.meta.incYear + ' 年度資料；店面租金為內政部實價登錄租賃資料（' + D.RENT.meta.seasons.join('～') + '，一樓店面）的中位數，筆數不足的區與區域性質為自行整理的粗估；車站依 OpenStreetMap 站點判斷。</p>' +
     '<h2>行政區適合度前 10 名</h2><div class="kp">' + mapSvgStatic(rows) + '</div>' +
-    '<table class="kp"><thead><tr><th>名次</th><th class="l">行政區</th><th>適合度</th><th>人口</th><th>密度</th><th>所得中位數</th><th>65+%</th><th>車站</th><th class="l">租金級距</th></tr></thead><tbody>' +
-    top.map(function(r){ var d = r.d; return '<tr><td>' + r.rank + '</td><td class="l">' + d.city + d.name + '</td><td>' + r.total + '</td><td>' + fmtN(d.pop) + '</td><td>' + fmtN(d.dens) + '</td><td>' + d.inc + '</td><td>' + (D.share(d, 4) * 100).toFixed(1) + '</td><td>' + (d.metro.length + d.rail.length + d.hsr.length) + '</td><td class="l">' + D.RENT_TIERS[r.tier].n + '</td></tr>'; }).join('') + '</tbody></table>' +
+    '<table class="kp"><thead><tr><th>名次</th><th class="l">行政區</th><th>適合度</th><th>人口</th><th>密度</th><th>所得中位數</th><th>65+%</th><th>車站</th><th class="l">店面月租</th></tr></thead><tbody>' +
+    top.map(function(r){ var d = r.d; return '<tr><td>' + r.rank + '</td><td class="l">' + d.city + d.name + '</td><td>' + r.total + '</td><td>' + fmtN(d.pop) + '</td><td>' + fmtN(d.dens) + '</td><td>' + d.inc + '</td><td>' + (D.share(d, 4) * 100).toFixed(1) + '</td><td>' + (d.metro.length + d.rail.length + d.hsr.length) + '</td><td class="l">' + D.rentText(r) + '</td></tr>'; }).join('') + '</tbody></table>' +
     top.slice(0, 3).map(function(r){ var e = D.explain(r, c); return '<div class="kp"><p style="margin:8px 0 0"><b>' + r.rank + '. ' + r.d.city + r.d.name + '（' + r.total + ' 分）</b></p><ul>' + e.good.map(function(t){ return '<li>✔ ' + esc(t) + '</li>'; }).join('') + e.warn.map(function(t){ return '<li>⚠ ' + esc(t) + '</li>'; }).join('') + '</ul></div>'; }).join('');
   var vdist = S.vdist || S.sel, vd = vdist && vData(vdist.slice(0, 3));
   if(vd){
@@ -942,7 +943,7 @@ function downloadPdf(){
 var WARN_HTML = '<h2>⚠ 使用警語</h2><ul>' +
   '<li>適合度與店面分數是本工具<b>自訂的規則式評分</b>，只能幫你縮小範圍、整理思路，<b>不保證營業成績</b>，也不是投資建議。</li>' +
   '<li>人口、年齡、戶數來自內政部戶政司民國 ' + D.DIST.meta.popYm.slice(0, 3) + ' 年 ' + (+D.DIST.meta.popYm.slice(3)) + ' 月統計；所得來自財政部財政資訊中心 ' + D.DIST.meta.incYear + ' 年度綜稅資料（不含免稅與分離課稅所得），都有時間差，也只到行政區層級，同一區不同街道差很多。</li>' +
-  '<li><b>租金級距與區域性質是自行整理的粗估</b>，不是官方統計，實際租金請看當地行情；你可以在 ⚙ 常用設定逐區修改。</li>' +
+  '<li><b>店面租金是實價登錄的區域行情</b>（一樓店面、近 3 年、中位數），同一區不同街道差很多，不等於你看的那間店；筆數不足的區與區域性質是自行整理的粗估，可在 ⚙ 常用設定逐區修改。</li>' +
   '<li>車站數依 OpenStreetMap 的站點位置自動判斷，行政區界線上的車站可能算到隔壁區；面積由界線圖計算，是概略值。</li>' +
   '<li>「🏘 街區」的店家數來自 OpenStreetMap 志工登錄，<b>不完整</b>（台北市以外漏登較多），只在比較範圍內排名；離車站距離是里中心的直線距離，實際走路更遠。</li>' +
   '<li>店面能不能開這種店（使用分區、建物用途、消防、室內裝修）請以縣市政府與承辦機關認定為準，簽約前一定要確認。</li>' +
@@ -954,10 +955,10 @@ function showWarn(){ openModal(WARN_HTML + '<div class="stack"><button class="bt
 function sec(id, title, val, body){ return '<details class="set-sec" data-sec="' + id + '"><summary><span class="sst">' + title + '</span><span class="ssv">' + esc(val) + '</span></summary><div class="set-body">' + body + '</div></details>'; }
 function openSettings(open1){
   var c = S.ctx, nOv = Object.keys(c.rentOverride).length;
-  var ov = D.CITIES.map(function(city){ return '<p class="small" style="margin:8px 0 4px"><b>' + city + '</b></p><div class="rentov">' + D.list.filter(function(d){ return d.city === city; }).map(function(d){ var cur = c.rentOverride[d.id] || d.rent; return '<label>' + d.name + '<select data-rentov="' + d.id + '">' + [1, 2, 3, 4].map(function(t){ return '<option value="' + t + '"' + (cur === t ? ' selected' : '') + '>' + D.RENT_TIERS[t].n + (t === d.rent ? '＊' : '') + '</option>'; }).join('') + '</select></label>'; }).join('') + '</div>'; }).join('');
+  var ov = D.CITIES.map(function(city){ return '<p class="small" style="margin:8px 0 4px"><b>' + city + '</b></p><div class="rentov">' + D.list.filter(function(d){ return d.city === city; }).map(function(d){ var def = D.rentTier(d, {}), cur = c.rentOverride[d.id] || def; return '<label>' + d.name + '<select data-rentov="' + d.id + '">' + [1, 2, 3, 4].map(function(t){ return '<option value="' + t + '"' + (cur === t ? ' selected' : '') + '>' + D.RENT_TIERS[t].n + (t === def ? '＊' : '') + '</option>'; }).join('') + '</select></label>'; }).join('') + '</div>'; }).join('');
   var h = '<div class="inrow" style="justify-content:space-between"><h2 style="margin:0">⚙ 常用設定</h2><button class="btn sm alt" data-act="foldall">全部展開／收合</button></div>' +
     sec('name', '店名（印在報告上）', c.name || '未填', '<input type="text" id="setName" maxlength="30" value="' + esc(c.name) + '" placeholder="例 晨光巷早午餐"><div class="stack"><button class="btn sm" data-act="saveName">儲存</button></div>') +
-    sec('rent', '租金級距（自估，可逐區修改）', nOv ? '已改 ' + nOv + ' 區' : '用預設', '<p class="small">＊＝本工具預設值。級距是 15～20 坪一樓店面的粗估：低 1.5～3.5 萬、中 3～6 萬、中高 5～10 萬、高 8～20 萬／月。</p>' + ov + '<div class="stack"><button class="btn sm alt" data-act="resetRent">全部恢復預設</button></div>') +
+    sec('rent', '店面租金級距（可逐區修改）', nOv ? '已改 ' + nOv + ' 區' : '用預設', '<p class="small">＊＝預設值：有實價登錄行情的區（' + D.list.filter(function(d){ return D.rentMarket(d.id); }).length + ' 區）依一樓店面月租中位數分級（低 3 萬以下、中 3～5 萬、中高 5～8 萬、高 8 萬以上），評分直接用實價的 P25～P75 區間；筆數不足的區用自估級距（低 1.5～3.5 萬、中 3～6 萬、中高 5～10 萬、高 8～20 萬／月）。<b>改了級距就改用你設定的級距評分</b>，不再用實價區間。</p>' + ov + '<div class="stack"><button class="btn sm alt" data-act="resetRent">全部恢復預設</button></div>') +
     sec('weights', '評分權重', c.weights ? '已自訂' : '依店型預設', '<p class="small">在「🗺 找區域」的「⚖ 進階：調整評分權重」拖拉調整。</p>' + (c.weights ? '<div class="stack"><button class="btn sm alt" data-act="resetW">恢復預設權重</button></div>' : '')) +
     sec('view', '顯示', document.documentElement.dataset.fsize === 'xl' ? '大字' : '標準字', '<div class="stack"><button class="btn sm' + (document.documentElement.dataset.fsize === 'xl' ? ' alt' : '') + '" data-fontsize="m">標準字</button><button class="btn sm' + (document.documentElement.dataset.fsize === 'xl' ? '' : ' alt') + '" data-fontsize="xl">大字</button></div>') +
     sec('data', '資料備份', S.sites.length + ' 間店面・' + S.sessions.length + ' 筆人流', '<p class="small">資料只存在這台裝置。換電腦或手機前先下載備份檔，再到新裝置還原。</p><div class="stack"><button class="btn sm" data-act="backup">下載備份檔</button><button class="btn sm alt" data-act="restore">從備份檔還原</button><button class="btn sm red" data-act="wipe">清除全部資料</button></div><input type="file" id="restoreFile" accept=".json,application/json" hidden>') +
@@ -1146,7 +1147,7 @@ document.addEventListener('change', function(e){
   if(ds.chk){ var s = siteBy(V.chkSite); if(!s) return; if(t.checked) s.checks[ds.chk] = 1; else delete s.checks[ds.chk]; save(); render(); return; }
   if(ds.vdist){ S.vdist = t.value; S.vsel = ''; V.vAll = false; V.vsc = null; save(); render(); return; }
   if(ds.sk === 'village' && ds.sid){ var sv = siteBy(ds.sid); if(sv){ sv.village = t.value; save(); refreshSites(); } return; }
-  if(ds.rentov){ var v = +t.value, d = D.byId(ds.rentov); if(v === d.rent) delete S.ctx.rentOverride[d.id]; else S.ctx.rentOverride[d.id] = v; save(); render(); return; }
+  if(ds.rentov){ var v = +t.value, d = D.byId(ds.rentov); if(v === D.rentTier(d, {})) delete S.ctx.rentOverride[d.id]; else S.ctx.rentOverride[d.id] = v; save(); render(); return; }
 });
 document.addEventListener('toggle', function(e){
   if(e.target.id === 'advW'){ if(e.target.open) lsSet('advOpen', '1'); else lsDel('advOpen'); }
@@ -1158,7 +1159,7 @@ document.addEventListener('pointermove', function(e){
   var t = e.target;
   if(t.closest && t.closest('#map [data-d]')){ var id = t.closest('[data-d]').dataset.d, d = D.byId(id), r = rankOf(id), key = S.layer;
     var v = key === 'score' ? (r ? r.total : null) : layerVals(key, [])[id];
-    showTip(e, '<b>' + esc(id) + '</b><br>' + D.LAYERS[key].n + '：' + fmtLayer(key, v) + (key !== 'score' && r ? '<br>適合度：' + r.total + ' 分（第 ' + r.rank + ' 名）' : !r ? '<br>不在目前範圍' : '') + '<br>人口 ' + fmtN(d.pop)); return; }
+    showTip(e, '<b>' + esc(id) + '</b><br>' + D.LAYERS[key].n + '：' + (key === 'rent' ? D.rentText(D.scoreDistrict(d, S.ctx)) : fmtLayer(key, v)) + (key !== 'score' && r ? '<br>適合度：' + r.total + ' 分（第 ' + r.rank + ' 名）' : !r ? '<br>不在目前範圍' : '') + '<br>人口 ' + fmtN(d.pop)); return; }
   if(t.dataset && t.dataset.seg !== undefined){ var row = t.closest('.rrow'), rr = rankOf(row.dataset.d), x = D.COMPS[+t.dataset.seg], sw = 0; D.COMPS.forEach(function(c){ sw += rr.w[c.k]; });
     showTip(e, '<b>' + esc(rr.d.name) + '・' + x.n + '</b><br>得分 ' + Math.round(rr.s[x.k]) + ' × 權重 ' + Math.round(rr.w[x.k] / sw * 100) + '%<br>＝ ' + rr.parts[x.k].toFixed(1) + ' 分<br><span style="opacity:.8">' + x.s + '</span>'); return; }
   if(t.dataset && t.dataset.sseg !== undefined){ var s = siteBy(t.dataset.sid), sc = D.scoreSite(s, S.ctx), y = D.SITE_COMPS[+t.dataset.sseg];

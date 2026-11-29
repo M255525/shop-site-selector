@@ -5,6 +5,8 @@
 (function(root){
 'use strict';
 var DIST = (typeof module !== 'undefined') ? require('./districts_data.js') : root.SSS_DISTRICTS;
+/* 實價登錄一樓店面租金行情（tools/build_rent.py 產出）；沒載到就全部退回自估級距 */
+var RENT = (typeof module !== 'undefined') ? require('./rent_data.js') : (root.SSS_RENT || {meta:{minN:8}, d:{}});
 
 /* 店型 id 與開店前置清單相同，方便接力 */
 var TYPES = {
@@ -92,10 +94,19 @@ function fitScore(d, targets){
   });
   return clamp(s / targets.length, 0, 100);
 }
-/* 租金：預算 0＝沒填，用級距高低；有填就看預算落在級距的哪裡 */
-function rentScore(tier, budget){
-  var t = RENT_TIERS[tier];
-  if(!(budget > 0)) return (4 - tier) / 3 * 100;
+/* 實價登錄行情：筆數 ≥ minN 才採用，否則回 null（改用自估級距） */
+function rentMarket(id){
+  var m = RENT.d[id];
+  return m && m.n >= (RENT.meta.minN || 8) ? m : null;
+}
+/* 行情中位數換成級距（只給顯示與「沒填預算」比較用） */
+function tierOfMed(med){ return med <= 3 ? 1 : med <= 5 ? 2 : med <= 8 ? 3 : 4; }
+/* 租金區間：有實價行情用 P25～P75，沒有用自估級距 */
+function rentRange(r){ return r.mk ? {lo:r.mk.p25, hi:r.mk.p75, med:r.mk.med} : {lo:RENT_TIERS[r.tier].lo, hi:RENT_TIERS[r.tier].hi, med:null}; }
+/* 租金：預算 0＝沒填，用級距高低；有填就看預算落在區間的哪裡 */
+function rentScore(tier, budget, mk){
+  var t = mk ? {lo:mk.p25, hi:mk.p75} : RENT_TIERS[tier];
+  if(!(budget > 0)) return mk ? clamp((10 - mk.med) / 8 * 100, 0, 100) : (4 - tier) / 3 * 100;
   if(budget >= t.hi) return 100;
   var lo = t.lo * .7;
   if(budget <= lo) return 0;
@@ -114,24 +125,37 @@ function weightsFor(ctx){
   if(ctx.night) w.vibe += 5;
   return w;
 }
+/* 自己覆寫級距 > 實價行情 > 自估級距 */
 function rentTier(d, ctx){
   var o = ctx.rentOverride && ctx.rentOverride[d.id];
-  return RENT_TIERS[o] ? +o : d.rent;
+  if(RENT_TIERS[o]) return +o;
+  var mk = rentMarket(d.id);
+  return mk ? tierOfMed(mk.med) : d.rent;
+}
+/* 畫面用：「9.5 萬（實價）」或「中（自估）」 */
+function rentText(r){
+  if(r.mk) return r.mk.med + ' 萬（實價' + (r.mk.pool ? '・全市' : '') + '）';
+  return RENT_TIERS[r.tier].n + (r.rsrc === 'own' ? '（自訂）' : '（自估）');
+}
+function rentSrc(d, ctx){
+  if(ctx && ctx.rentOverride && RENT_TIERS[ctx.rentOverride[d.id]]) return 'own';
+  var mk = rentMarket(d.id);
+  return mk ? (mk.pool ? 'pool' : 'lvr') : 'est';
 }
 /* 停車：人口密度越低越好停，有勾才計入「交通」 */
 function scoreDistrict(d, ctx){
   ctx = ctx || {};
-  var tier = rentTier(d, ctx);
+  var tier = rentTier(d, ctx), src = rentSrc(d, ctx), mk = src === 'lvr' || src === 'pool' ? rentMarket(d.id) : null;
   var tr = stations(d) ? P.st(stations(d)) : 0;
   if(ctx.parking) tr = .6 * tr + .4 * (100 - P.dens(d.dens));
   var s = {
     dens: P.dens(d.dens), size: P.pop(d.pop), fit: fitScore(d, ctx.targets), inc: P.inc(d.inc),
-    trans: tr, rent: rentScore(tier, +ctx.budget), vibe: vibeScore(d, ctx.type, ctx)
+    trans: tr, rent: rentScore(tier, +ctx.budget, mk), vibe: vibeScore(d, ctx.type, ctx)
   };
   var w = weightsFor(ctx), sw = 0, tot = 0, parts = {};
   COMPS.forEach(function(c){ sw += w[c.k]; });
   COMPS.forEach(function(c){ parts[c.k] = sw ? s[c.k] * w[c.k] / sw : 0; tot += parts[c.k]; });
-  return {id:d.id, d:d, total:r1(tot), s:s, parts:parts, w:w, tier:tier};
+  return {id:d.id, d:d, total:r1(tot), s:s, parts:parts, w:w, tier:tier, mk:mk, rsrc:src};
 }
 function rankDistricts(ctx){
   ctx = ctx || {};
@@ -152,8 +176,9 @@ function explain(r, ctx){
   if(s.trans >= 75 && w.trans && stations(d)) good.push('交通方便（' + stationText(d) + '）');
   if(s.fit >= 70 && ctx.targets && ctx.targets.length) good.push('跟你的客群（' + ctx.targets.map(function(t){ return TARGETS[t].n; }).join('、') + '）合得來');
   if(s.vibe >= 60) good.push('區域性質（' + d.tags.map(function(t){ return TAGS[t]; }).join('、') + '）適合' + TYPES[ctx.type || 'food'].n);
-  if(s.rent >= 80 && +ctx.budget > 0) good.push('租金級距在預算內');
-  if(+ctx.budget > 0 && s.rent < 40) warn.push('店面租金行情可能超過你的預算（本區級距「' + RENT_TIERS[r.tier].n + '」粗估 ' + RENT_TIERS[r.tier].lo + '～' + RENT_TIERS[r.tier].hi + ' 萬／月）');
+  var rg = rentRange(r), rtx = r.mk ? '實價登錄一樓店面月租多在 ' + rg.lo + '～' + rg.hi + ' 萬（中位數 ' + rg.med + ' 萬、每坪約 ' + r.mk.ping.toLocaleString() + ' 元，' + r.mk.n + ' 筆' + (r.mk.pool ? '，新竹市全市合併' : '') + '）' : '本區級距「' + RENT_TIERS[r.tier].n + '」' + (r.rsrc === 'own' ? '（你自己設定）' : '（自估）') + '粗估 ' + rg.lo + '～' + rg.hi + ' 萬／月';
+  if(s.rent >= 80 && +ctx.budget > 0) good.push('預算夠租本區多數店面（' + rtx + '）');
+  if(+ctx.budget > 0 && s.rent < 40) warn.push('店面租金行情可能超過你的預算（' + rtx + '）');
   if(s.dens < 25 && w.dens >= 15) warn.push('人口密度低，路過人潮少，要靠目的型來客或外送');
   if(s.trans < 20 && w.trans >= 10) warn.push('區內軌道車站少，客人多半騎車開車');
   if(share(d, 4) > .25) warn.push('65 歲以上占 ' + Math.round(share(d, 4) * 100) + '%，高齡化較明顯');
@@ -179,7 +204,7 @@ var LAYERS = {
   kids:  {n:'0–14 歲比例', unit:'%', v:function(d){ return r1(share(d, 0) * 100); }},
   old:   {n:'65 歲以上比例', unit:'%', v:function(d){ return r1(share(d, 4) * 100); }},
   st:    {n:'車站數', unit:'站', v:function(d){ return d.metro.length + d.rail.length + d.hsr.length; }},
-  rent:  {n:'租金級距', unit:'級', v:function(d){ return d.rent; }}
+  rent:  {n:'店面租金', unit:'級', v:function(d){ return rentTier(d, {}); }}
 };
 /* 分 5 級（分位數斷點），回傳 [b1,b2,b3,b4] 讓 v 落到 0..4 */
 function breaks(vals, k){
@@ -362,6 +387,14 @@ function revenueOf(site, type){ return num(site.revenue) > 0 ? num(site.revenue)
 /* 租金占營業額比（%）；經驗法則：10% 以下寬鬆、10～15% 尚可、15% 以上偏重 */
 function rentRatio(rent, revenue){ return rent > 0 && revenue > 0 ? r1(rent / revenue * 100) : null; }
 function ratioLevel(p){ return p === null ? 'na' : p <= 10 ? 'ok' : p <= 15 ? 'mid' : 'high'; }
+/* 店面每坪月租 vs 該區實價登錄（只比一樓） */
+function rentVsMarket(site){
+  var mk = site && rentMarket(site.district), rent = num(site && site.rent), ping = num(site && site.ping);
+  if(!mk || !(rent > 0) || !(ping > 0)) return null;
+  var pp = Math.round(rent * 10000 / ping);
+  var pos = pp <= mk.pp25 ? 'low' : pp >= mk.pp75 ? 'high' : 'mid';
+  return {pp:pp, mk:mk, diff:Math.round((pp / mk.ping - 1) * 100), pos:pos, ground:site.floor === '1' || site.floor === '1in'};
+}
 function scoreSite(site, ctx){
   var type = (ctx && ctx.type) || 'food', t = TYPES[type];
   var tr = num(site.traffic), rent = num(site.rent), rev = revenueOf(site, type), ratio = rentRatio(rent, rev);
@@ -391,6 +424,9 @@ function scoreSite(site, ctx){
   if(ping > 0 && ping < t.ping[0]) notes.push('坪數比' + t.n + '常見的 ' + t.ping[0] + ' 坪小');
   if(comp >= 5) notes.push('附近同業 ' + comp + ' 家，要想清楚差異化');
   if(site.cond === 'heavy') notes.push('要大改，裝潢費與工期要多抓');
+  var vm = rentVsMarket(site);
+  if(vm && vm.ground && vm.diff >= 30) notes.push('每坪月租約 ' + vm.pp.toLocaleString() + ' 元，比本區實價登錄一樓店面中位數（' + vm.mk.ping.toLocaleString() + ' 元）高 ' + vm.diff + '%，可以拿行情議價');
+  if(vm && vm.ground && vm.diff <= -30) notes.push('每坪月租比本區實價登錄中位數低 ' + (-vm.diff) + '%，便宜要問清楚原因（屋況、位置、租約條件）');
   return {total:r1(tot), s:s, parts:parts, w:w, revenue:rev, ratio:ratio, level:ratioLevel(ratio), notes:notes};
 }
 
@@ -484,7 +520,7 @@ var EXAMPLES = [
 ];
 
 var API = {
-  TYPES:TYPES, TARGETS:TARGETS, CITIES:CITIES, TAGS:TAGS, RENT_TIERS:RENT_TIERS, COMPS:COMPS, WEIGHTS:WEIGHTS, VIBE:VIBE,
+  RENT:RENT, rentTier:rentTier, rentText:rentText, rentMarket:rentMarket, rentRange:rentRange, rentSrc:rentSrc, tierOfMed:tierOfMed, rentVsMarket:rentVsMarket, TYPES:TYPES, TARGETS:TARGETS, CITIES:CITIES, TAGS:TAGS, RENT_TIERS:RENT_TIERS, COMPS:COMPS, WEIGHTS:WEIGHTS, VIBE:VIBE,
   LAYERS:LAYERS, FLOORS:FLOORS, CONDS:CONDS, PARKS:PARKS, SITE_COMPS:SITE_COMPS, SITE_W:SITE_W, SLOTS:SLOTS, DAYS:DAYS,
   CHECK:CHECK, EXAMPLES:EXAMPLES, AGE_N:AGE_N, AVG:AVG, DIST:DIST, list:L,
   byId:function(id){ for(var i = 0; i < L.length; i++) if(L[i].id === id) return L[i]; return null; },

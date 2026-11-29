@@ -12,7 +12,8 @@
 - 界線：taiwan-atlas@1.0.0 `towns-10t.json`（內政部國土測繪中心），`tools/build_map.py` 只留四縣市、Douglas-Peucker 簡化；**封閉環要先在最遠點切兩段再簡化**，否則整環縮成兩點。
 - 車站：OpenStreetMap Overpass（ODbL，要標 © OpenStreetMap contributors），`tools/count_stations.py` 用未簡化界線做點在多邊形；排除 Skytrain、烏來台車；「台北車站」不可去掉「站」字。
 - 面積：界線算的球面面積（大安 11.35 vs 官方 11.36；山區誤差數 %），標「概略」。
-- **租金級距（1 低～4 高）與區域性質 tags 是自行整理**，寫在 `tools/build_data.py` 的 `META`；畫面、手冊、報告都要標「自估／自行整理」，⚙ 可逐區覆寫（`ctx.rentOverride`）。
+- **店面租金行情（2026-11-29 加）**：`tools/build_rent.py` → `rent_data.js`（`SSS_RENT`，約 7 KB，index.html 在 data.js 前載入、node 也能 require）。來源內政部實價登錄「不動產租賃」按季資料（`https://plvr.land.moi.gov.tw/DownloadSeason?season=115S3&type=zip&fileName=lvr_landcsv.zip`，解出 `[afhoj]_lvr_land_c.csv` 放 `tools/raw/lvr/<季>/`），政府資料開放授權條款第 1 版。篩選：建物型態含「店面」、租賃層次＝「一層」、單筆、3～300 坪、扣車位租金、排除備註親友員工等特殊關係、編號去重；目前 112S4～115S3 共 4,641 筆。每區 ≥8 筆（`minN`）才採用＝46 區；**新竹市的鄉鎮市區欄只寫「新竹市」、門牌多半也沒寫區，三區用全市合併（`pool`）**。引擎：`rentMarket(id)`、`rentTier`（自己覆寫 > 實價中位數分級 ≤3／≤5／≤8／>8 萬 > 自估）、`rentSrc`（own／lvr／pool／est）、`rentScore` 有實價時用 P25～P75 區間、沒填預算用 `(10−中位數)/8`；`rentText(r)` 給畫面；`rentVsMarket(site)` 店面每坪 vs 區中位數，只有一樓（`1`、`1in`）在 ±30% 時出提醒。要更新：下載新一季 → `python tools/build_rent.py` → 改手冊來源列的季別。
+- **租金級距（1 低～4 高）與區域性質 tags 是自行整理**（實價筆數不足的 24 區才用到級距），寫在 `tools/build_data.py` 的 `META`；畫面、手冊、報告都要標「自估／自行整理」，⚙ 可逐區覆寫（`ctx.rentOverride`）。
 - **村里（街區）**：`tools/build_villages.py`。村里界用內政部國土測繪中心 TGOS 的「村(里)界(TWD97經緯度).zip」（115-08-17 版，`VILLAGE_NLSC_*.shp`，UTF-8），**taiwan-atlas 的 villages 太舊，少 56 個新設里，不要用**；`tools/read_shp.py` 自寫 shp／dbf 讀取（不裝 pyshp）。村里人口用 VILLCODE 對 ODRP014 `district_code`（2339 個全對上，另有 19 個「未編定村里」畫灰色）；所得用「區＋里名」對 165-9.csv（罕用字 CSV 寫成 `石[曹]里`，比對時拿掉中括號；約 27 個新設里沒有所得）。
 - 村里店家：OSM Overpass `shop=*` 與餐飲 `amenity`，用 csv 輸出、分兩塊查（overpass-api.de 常 502/504，換 overpass.kumi.systems）。**台北市登錄遠比其他縣市完整**，所以 `scoreVillages()` 的百分位只在「比較的村里清單」裡算（預設同一區）。分類：food／retail／beauty／service／conv（`POI_K`）。
 - 最近車站：村里最大多邊形的形心（凹形改用最近的環上點）到 OSM 車站的直線距離。

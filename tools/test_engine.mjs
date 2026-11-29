@@ -131,5 +131,24 @@ for (const d of L) {
 ok(nUnits === 49424, '四縣市最小統計區 49,424 塊：' + nUnits);
 ok(D.tShare({ pop: 100, a6: [10, 20, 30, 40, 0, 0] }, 'worker') === .7 && D.tShare({ pop: 100, age: [10, 20, 30, 20, 20] }, 'senior') === .2, '年齡分組對應');
 ok(Math.abs(D.vPoiDens({ poi: [1, 0, 0, 0, 0], r3: 1 }) - 1 / (Math.PI * .09)) < 1e-9, '300m 半徑店家密度');
+// 實價登錄租金行情
+const RM = D.RENT;
+ok(RM.meta.total > 3000 && /實價登錄/.test(RM.meta.src), '實價登錄筆數與來源：' + RM.meta.total);
+const withMk = L.filter(d => D.rentMarket(d.id));
+ok(withMk.length >= 40, '至少 40 區有實價行情：' + withMk.length);
+for (const d of withMk) { const m = D.rentMarket(d.id); ok(m.p25 <= m.med && m.med <= m.p75 && m.pp25 <= m.ping && m.ping <= m.pp75 && m.n >= RM.meta.minN, d.id + ' 行情四分位順序'); }
+ok(D.rentMarket('臺北市大安區').ping > D.rentMarket('桃園市中壢區').ping, '大安每坪租金高於中壢');
+ok(D.rentMarket('新竹市東區') && D.rentMarket('新竹市東區').pool === '新竹市', '新竹市用全市合併');
+ok(!D.rentMarket('新北市坪林區') && D.rentSrc(D.byId('新北市坪林區'), {}) === 'est', '筆數不足退回自估');
+ok(D.rentSrc(D.byId('臺北市大安區'), { rentOverride: { '臺北市大安區': 1 } }) === 'own' && D.scoreDistrict(D.byId('臺北市大安區'), { rentOverride: { '臺北市大安區': 1 } }).tier === 1, '自己覆寫優先');
+const rA = D.scoreDistrict(D.byId('臺北市大安區'), { type: 'food', budget: 20 }), rB = D.scoreDistrict(D.byId('臺北市大安區'), { type: 'food', budget: 3 });
+ok(rA.s.rent === 100 && rB.s.rent < 20 && rA.mk && rA.rsrc === 'lvr', '預算對實價區間評分');
+ok(D.explain(rB, { type: 'food', budget: 3 }).warn.some(t => /實價登錄/.test(t)), '說明文字引用實價登錄');
+const mkA = D.rentMarket('臺北市大安區');
+const vHi = D.rentVsMarket({ district: '臺北市大安區', rent: mkA.ping * 20 * 1.6 / 1e4, ping: 20, floor: '1' });
+ok(vHi && vHi.diff >= 55 && vHi.diff <= 65 && vHi.pos === 'high', '店面每坪比行情高 60%');
+ok(D.scoreSite({ district: '臺北市大安區', rent: mkA.ping * 20 * 1.6 / 1e4, ping: 20, floor: '1' }, { type: 'food' }).notes.some(t => /議價/.test(t)), '店面偏貴提示議價');
+ok(!D.scoreSite({ district: '臺北市大安區', rent: mkA.ping * 20 * 1.6 / 1e4, ping: 20, floor: '2' }, { type: 'food' }).notes.some(t => /實價登錄/.test(t)), '二樓不比一樓行情');
+ok(D.rentVsMarket({ district: '臺北市大安區', rent: 10 }) === null, '沒填坪數不比');
 console.log(`${n - fail}/${n} passed, ${combos} 種條件組合`);
 process.exit(fail ? 1 : 0);

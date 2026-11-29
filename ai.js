@@ -74,7 +74,7 @@ function distFacts(id){
   var r = A.rankOf(id) || D.scoreDistrict(D.byId(id), A.S.ctx), d = r.d, ex = D.explain(r, A.S.ctx);
   return '【行政區】' + d.id + '：適合度 ' + r.total + ' 分' + (r.rank ? '（範圍內第 ' + r.rank + ' 名）' : '') + '；人口 ' + d.pop + '、人口密度約 ' + d.dens + ' 人/km²、戶數 ' + d.hh + '、綜合所得中位數 ' + d.inc + ' 千元（' + D.DIST.meta.incYear + ' 年度）；' +
     '年齡 0–14 歲 ' + (D.share(d, 0) * 100).toFixed(1) + '%、15–24 歲 ' + (D.share(d, 1) * 100).toFixed(1) + '%、25–44 歲 ' + (D.share(d, 2) * 100).toFixed(1) + '%、65 歲以上 ' + (D.share(d, 4) * 100).toFixed(1) + '%；' + D.stationText(d) +
-    '；租金級距（本工具自估）' + D.RENT_TIERS[r.tier].n + '；區域性質（自行整理）' + d.tags.map(function(t){ return D.TAGS[t]; }).join('、') + '\n' +
+    '；' + (r.mk ? '一樓店面月租（內政部實價登錄 ' + r.mk.n + ' 筆）中位數 ' + r.mk.med + ' 萬、P25～P75 ' + r.mk.p25 + '～' + r.mk.p75 + ' 萬、每坪約 ' + r.mk.ping + ' 元' : '租金級距（本工具自估）' + D.RENT_TIERS[r.tier].n) + '；區域性質（自行整理）' + d.tags.map(function(t){ return D.TAGS[t]; }).join('、') + '\n' +
     '  各項得分（0–100）：' + D.COMPS.map(function(x){ return x.n + ' ' + Math.round(r.s[x.k]); }).join('、') + '\n' +
     '  規則說明：' + ex.good.concat(ex.warn.map(function(w){ return '注意：' + w; })).join('；') + '\n';
 }
