@@ -850,6 +850,10 @@ function checklistUrl(s){
   var t = S.ctx.type, sc = D.scoreSite(s, S.ctx);
   var ctx = {name:(S.ctx.name || s.name || '').slice(0, 30), type:t, org:'sole', sales:Math.round(sc.revenue || 0), staff:t === 'food' || t === 'retail' || t === 'beauty' ? '1-4' : '0',
     place:t === 'stall' ? 'spot' : 'rent', reno:s.cond !== 'ready', sign:t !== 'online', music:t === 'food' || t === 'retail' || t === 'beauty', member:false, delivery:false, food:false};
+  /* 月租（元）：有填用店面月租，沒填用本區實價登錄中位數；清單只在預算空白時填入 */
+  var mk = s.district && D.rentMarket(s.district), dn = s.district ? s.district.slice(3) : '';
+  if(+s.rent > 0) ctx.rent = {m:Math.round(+s.rent * 10000), src:'site', d:dn, nm:(s.name || '').slice(0, 30)};
+  else if(mk) ctx.rent = {m:Math.round(mk.med * 10000), src:'market', d:dn};
   return SOC_URL + '#s=' + b64e(JSON.stringify(ctx));
 }
 /* 報告（列印＋PDF 共用） */
