@@ -52,6 +52,14 @@ with sync_playwright() as p:
         pg.fill(f'[data-sk={k}][data-sid={sid}]', v)
     pg.wait_for_timeout(400)
     ok('12.5%' in pg.inner_text(f'#rv_{sid}'), '租金占比 5/40=12.5%')
+    # 帶到店面頂讓評估：攔 window.open 解碼
+    pg.evaluate("window._opened=[];window.open=function(u){window._opened.push(String(u));return null}")
+    pg.click(f'[data-act=toTakeover][data-sid="{sid}"]'); pg.wait_for_timeout(200)
+    tu = pg.evaluate("window._opened.filter(function(u){return u.indexOf('shop-takeover-evaluator')>=0})[0]||''")
+    import base64 as _b, json as _j
+    _r = tu.split('#s=')[1] if '#s=' in tu else ''; _r += '=' * (-len(_r) % 4)
+    tj = _j.loads(_b.urlsafe_b64decode(_r).decode('utf-8')) if _r.strip('=') else {}
+    ok(tu.startswith('https://m255525.github.io/shop-takeover-evaluator/#s=') and tj.get('from') == 'site' and tj.get('type') == 'beauty' and tj.get('rent') == 5 and tj.get('ping') == 18 and tj.get('revenue') == 40 and ('mk' not in tj or tj['mk'] > 0), '帶到頂讓評估：' + str(tj))
     pg.click('[data-act=addSite]'); pg.wait_for_timeout(200)
     ok(pg.locator('.site').count() == 2 and pg.locator('svg polygon[style*="fill-opacity"]').count() == 2, '兩間店面＋雷達')
     # 街區（村里）

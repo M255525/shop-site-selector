@@ -39,6 +39,7 @@
 - 範例 `EXAMPLES` 10 個（2026-11-20 使用者要「再增加幾個產業別的案例」）：tea、brunch、salon、bar（台北酒吧 night）、chicken（中壢夜市 stall）、craft（大溪老街選物，**帶自訂 `weights`**，不然零售預設權重會把觀光小鎮排到後面）、senior（新北銀髮輔具）、gym（新北健身 service）、cram（竹北補習班）、warehouse（桃園網拍倉庫 online）；每個有 `ic`、`short`（範例列顯示）與完整 `label`（title 與 ⚙ 列表）。範例列 `.exlist` 可橫向捲動。e2e 會逐一進入每個範例檢查店面數與區域。全部虛構。
 - 範例模式不寫入 localStorage；分享 `#s=`（ctx＋店面，不含人流與勾選）。
 - 接力：店面卡「➜ 帶到開店前置清單」開 `https://m255525.github.io/shop-opening-checklist/#s=`（org 先帶 sole、sales＝預估月營業額；另帶 `rent:{m 元, src:'site'|'market', d, nm}`，沒填月租用本區實價中位數，清單端 `cleanRent`／`applyRent` 只在預算空白時填押二租一與每月固定開銷）。
+- 接力：店面卡「➜ 帶到頂讓評估」（2026-12-02）開 `https://m255525.github.io/shop-takeover-evaluator/#s=`，`takeoverUrl()` 帶 `{from:'site', name, type（online 改 retail）, district, ping, rent 萬, revenue 萬, mk 萬（實價每坪×坪數，沒坪數用區中位數；筆數不足的區不帶）}`；`e2e_site.py` 攔 `window.open` 解碼驗證。
 - 上線改版：升 `service-worker.js` 的 `CACHE_NAME`，並同步改 `index.html` 七個 `?v=` 版本號與 `app.js` 的 `VER`（村里、統計區檔版本）。
 - 測試掛鉤 `window._sss`。
 

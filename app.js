@@ -687,7 +687,7 @@ function siteCard(s, i){
       '<p class="small w2" style="margin:0">月營業額 ≈ 人流 × 進店率 × 客單價 × 營業時數 × 30 天。空白就用「' + t.n + '」的預設值（灰字）。</p></div></details>' +
     '<p class="small" id="rv_' + s.id + '" style="margin:6px 0 0">' + revLine(sc) + '</p>' +
     (sc.notes.length ? '<ul class="notes" id="nt_' + s.id + '">' + sc.notes.map(function(n){ return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>' : '<ul class="notes" id="nt_' + s.id + '"></ul>') +
-    '<div class="stack"><button class="btn sm alt" data-act="aiPhoto" data-sid="' + s.id + '">📷 拍店面給 AI 看</button><button class="btn sm alt" data-act="toChecklist" data-sid="' + s.id + '">➜ 帶到開店前置清單</button><button class="btn sm alt" data-act="delSite" data-sid="' + s.id + '">🗑 刪除</button></div></div>';
+    '<div class="stack"><button class="btn sm alt" data-act="aiPhoto" data-sid="' + s.id + '">📷 拍店面給 AI 看</button><button class="btn sm alt" data-act="toChecklist" data-sid="' + s.id + '">➜ 帶到開店前置清單</button><button class="btn sm alt" data-act="toTakeover" data-sid="' + s.id + '">➜ 帶到頂讓評估</button><button class="btn sm alt" data-act="delSite" data-sid="' + s.id + '">🗑 刪除</button></div></div>';
 }
 function villSel(s){
   if(!s.district) return '';
@@ -855,6 +855,14 @@ function checklistUrl(s){
   if(+s.rent > 0) ctx.rent = {m:Math.round(+s.rent * 10000), src:'site', d:dn, nm:(s.name || '').slice(0, 30)};
   else if(mk) ctx.rent = {m:Math.round(mk.med * 10000), src:'market', d:dn};
   return SOC_URL + '#s=' + b64e(JSON.stringify(ctx));
+}
+/* 店面頂讓評估接力：要頂讓的店面，帶店型、坪數、月租、本區實價行情（萬元）與估計營業額 */
+var STE_URL = 'https://m255525.github.io/shop-takeover-evaluator/';
+function takeoverUrl(s){
+  var t = S.ctx.type === 'online' ? 'retail' : S.ctx.type, sc = D.scoreSite(s, S.ctx), mk = s.district && D.rentMarket(s.district);
+  var o = {from:'site', name:(s.name || '').slice(0, 30), type:t, district:s.district || '', ping:+s.ping || 0, rent:+s.rent || 0, revenue:Math.round((sc.revenue || 0) * 10) / 10};
+  if(mk && +s.ping > 0) o.mk = Math.round(mk.ping * s.ping / 1000) / 10; else if(mk) o.mk = mk.med;
+  return STE_URL + '#s=' + b64e(JSON.stringify(o));
 }
 /* 報告（列印＋PDF 共用） */
 function mapSvgStatic(rows){
@@ -1049,6 +1057,7 @@ var ACT = {
   aiSites:function(){ ai('sites'); }, aiCheck:function(){ ai('check'); }, aiPhoto:function(el){ ai('photo', el.dataset.sid); }, aiSettings:function(){ openSettings('ai'); },
   useCount:function(el){ var s = siteBy(el.dataset.sid); if(!s) return; s.traffic = trafficOf(s).avg; save(); render(); },
   goCount:function(el){ V.cnt = null; V.tab = 'count'; lsSet('tab', 'count'); render(); V.cnt.site = el.dataset.sid; render(); window.scrollTo(0, 0); },
+  toTakeover:function(el){ var s = siteBy(el.dataset.sid); if(!s) return; window.open(takeoverUrl(s), '_blank', 'noopener'); toast('已開啟店面頂讓評估（請補上開價與設備清單）'); },
   toChecklist:function(el){ var s = siteBy(el.dataset.sid); if(!s) return; window.open(checklistUrl(s), '_blank', 'noopener'); toast('已開啟開店前置清單（登記型態、員工數請在那邊再調整）'); },
   tap:function(){ tap(1); }, tapMinus:function(){ tap(-1); },
   tapPause:function(){ var c = V.cnt; if(c.run){ c.el += Date.now() - c.start; c.run = false; stopClock(); } else if(elapsed() < c.target * 60000){ c.run = true; c.start = Date.now(); startClock(); } render(); },
